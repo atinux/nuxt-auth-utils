@@ -826,6 +826,8 @@ With `serverUtilsOnly: true`, the module does not register:
 - the `<AuthState>` component
 - the session plugins, so `loadStrategy` is ignored
 
+If you replace `useUserSession`, these are the parts that depend on the skipped routes and plugins: `fetch()` calls `GET /api/_auth/session`, `clear()` calls `DELETE /api/_auth/session`, and `openInPopup()` calls `fetch()` once the popup completes. The client session plugin also closes the popup window when the login flow redirects back to your app, so your replacement needs to do it too.
+
 Everything on the server stays available: the session helpers (`getUserSession`, `setUserSession`, `replaceUserSession`, `clearUserSession`, `requireUserSession`), `sessionHooks`, the password hashing helpers, the OAuth, WebAuthn and atproto server helpers, and the `runtimeConfig`. The `fetch` hook of `sessionHooks` is only called by the built-in `GET /api/_auth/session` route, so it is not called automatically. With `webAuthn` enabled, only `@simplewebauthn/server` needs to be installed.
 
 ### `<AuthState>` component
