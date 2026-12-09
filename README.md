@@ -373,7 +373,9 @@ export default defineOAuthMastodonEventHandler({
 })
 ```
 
-The instance can be provided either as a static `instance` config/`NUXT_OAUTH_MASTODON_INSTANCE` env variable, or per-request as an `instance` query parameter, e.g. `/auth/mastodon?instance=mastodon.social`:
+`user.acct` is always `username@instance`, with the instance the login ran against, so use it rather than `user.id` to identify users.
+
+The instance can be provided either as a static `instance` config/`NUXT_OAUTH_MASTODON_INSTANCE` env variable, which then is the only instance accepted, or per-request as an `instance` query parameter, e.g. `/auth/mastodon?instance=mastodon.social`:
 
 ```ts
 navigateTo({ path: '/auth/mastodon', query: { instance: 'mastodon.social' } }, { external: true })
