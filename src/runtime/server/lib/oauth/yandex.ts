@@ -77,7 +77,7 @@ export function defineOAuthYandexEventHandler({
       userURL: 'https://login.yandex.ru/info',
     }) as OAuthYandexConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(
@@ -86,6 +86,10 @@ export function defineOAuthYandexEventHandler({
         ['clientId', 'clientSecret'],
         onError,
       )
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'yandex', query, onError)
     }
 
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

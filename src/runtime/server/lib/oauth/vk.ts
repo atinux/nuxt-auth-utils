@@ -79,7 +79,7 @@ export function defineOAuthVKEventHandler({
       userURL: 'https://id.vk.com/oauth2/user_info',
     }) as OAuthVKConfig
 
-    const query = getQuery<{ code?: string, device_id?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, device_id?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(
@@ -88,6 +88,10 @@ export function defineOAuthVKEventHandler({
         ['clientId', 'clientSecret'],
         onError,
       )
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'vk', query, onError)
     }
 
     const codeVerifier = 'verify'

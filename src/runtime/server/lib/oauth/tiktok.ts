@@ -64,9 +64,13 @@ export function defineOAuthTikTokEventHandler({ config: userConfig, onSuccess, o
       authorizationURL: 'https://www.tiktok.com/v2/auth/authorize/',
       tokenURL: 'https://open.tiktokapis.com/v2/oauth/token/',
     }) as OAuthTikTokConfig
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
     if (!config.clientKey || !config.clientSecret) {
       return handleMissingConfiguration(event, 'tiktok', ['clientKey', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'tiktok', query, onError)
     }
     const codeVerifier = 'verify'
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

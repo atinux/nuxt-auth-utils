@@ -107,10 +107,14 @@ export function defineOAuthSpotifyEventHandler({ config: userConfig, onSuccess, 
       tokenURL: 'https://accounts.spotify.com/api/token',
       authorizationParams: {},
     }) as OAuthSpotifyConfig
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'spotify', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'spotify', query, onError)
     }
 
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

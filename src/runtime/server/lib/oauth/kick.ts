@@ -69,9 +69,13 @@ export function defineOAuthKickEventHandler({ config: userConfig, onSuccess, onE
       authorizationURL: 'https://id.kick.com/oauth/authorize',
       tokenURL: 'https://id.kick.com/oauth/token',
     }) as OAuthKickConfig
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'kick', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'kick', query, onError)
     }
 
     // Create pkce verifier
