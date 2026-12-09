@@ -11,8 +11,9 @@ export interface OAuthMastodonConfig {
    * The instance domain to authenticate against, e.g. `mastodon.social`.
    *
    * Unlike most OAuth providers, a Mastodon account lives on a single instance and there is no
-   * shared authorization server, so the instance must be known before the flow can start. If not
-   * set here, it can be provided at runtime as an `instance` query parameter on the initial request
+   * shared authorization server, so the instance must be known before the flow can start. When set,
+   * only this instance is accepted. If not set, it can be provided at runtime as an `instance` query
+   * parameter on the initial request
    * (e.g. `/auth/mastodon?instance=mastodon.social`). A full handle such as `@user@mastodon.social`
    * or `user@mastodon.social` is also accepted, only the domain part is used.
    * @default process.env.NUXT_OAUTH_MASTODON_INSTANCE
@@ -47,10 +48,10 @@ export interface OAuthMastodonUser {
   id: string
   username: string
   /**
-   * Always the full `user@instance` handle here, even for the authenticated user's own account.
-   * Mastodon's API normally only qualifies `acct` with `@instance` for remote accounts and returns
-   * the bare username for your own, we normalize it since an account only means something together
-   * with the instance it lives on.
+   * Always `username@instance`, where `instance` is the domain the login ran against, so it identifies
+   * the user across instances. Mastodon's API returns the bare username for your own account, and the
+   * domain is never taken from the instance's response, since any server can claim to be any account.
+   * Use `acct`, not `id`, to identify users: `id` is only unique within one instance.
    */
   acct: string
   display_name: string
@@ -203,7 +204,7 @@ export function defineOAuthMastodonEventHandler<TUser = OAuthMastodonUser>({ con
     const scope = (config.scope || ['read']).join(' ')
 
     if (!query.code) {
-      const rawInstance = query.instance?.toString() || config.instance
+      const rawInstance = config.instance || query.instance?.toString()
       if (!rawInstance) {
         const error = createError({
           status: 400,
@@ -276,8 +277,12 @@ export function defineOAuthMastodonEventHandler<TUser = OAuthMastodonUser>({ con
       flowState = undefined
     }
 
-    // The cookie is client-controlled, so re-check the instance before the server fetches it
-    if (!flowState || !isPubliclyAddressableInstance(flowState.instance)) {
+    // The cookie is client-controlled, so re-check the instance before the server fetches it, and keep a
+    // configured instance from being swapped for another one
+    if (!flowState
+      || !isPubliclyAddressableInstance(flowState.instance)
+      || (config.instance && flowState.instance !== resolveInstanceDomain(config.instance))
+    ) {
       const error = createError({
         status: 400,
         message: 'Mastodon login failed: could not recover the application credentials for this login (missing or invalid flow cookie, the flow may have taken too long or cookies are blocked).',
@@ -309,11 +314,12 @@ export function defineOAuthMastodonEventHandler<TUser = OAuthMastodonUser>({ con
       },
     })
 
-    // Mastodon only qualifies `acct` with `@instance` for remote accounts, own account comes back as
-    // just the username. Normalize it since the identity only makes sense together with its instance.
+    // Mastodon returns the bare username as `acct` for the user's own account. Qualify it with the
+    // instance we called, never a domain from the response: a malicious instance could otherwise return
+    // `victim@mastodon.social` and sign in as anyone.
     const user = {
       ...account,
-      acct: account.acct.includes('@') ? account.acct : `${account.acct}@${instance}`,
+      acct: `${account.username}@${instance}`,
     } as TUser
 
     return onSuccess(event, {

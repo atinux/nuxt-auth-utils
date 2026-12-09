@@ -72,10 +72,14 @@ export function defineOAuthShopifyCustomerEventHandler({
   return defineEventHandler(async (event: RequestEvent) => {
     const config = defu(userConfig, useRuntimeConfig().oauth?.shopifyCustomer, {}) as OAuthShopifyCustomerConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.shopDomain) {
       return handleMissingConfiguration(event, 'shopifyCustomer', ['clientId', 'shopDomain'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'shopifyCustomer', query, onError)
     }
 
     // Create pkce verifier

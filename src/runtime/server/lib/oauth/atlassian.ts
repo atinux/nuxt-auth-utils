@@ -121,6 +121,17 @@ export function defineOAuthAtlassianEventHandler({
     }
 
     const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
+
+    if (query.error) {
+      const error = createError({
+        status: 401,
+        message: `Atlassian login failed: ${query.error || 'Unknown error'}`,
+        data: query,
+      })
+      if (!onError) throw error
+      return onError(event, error)
+    }
+
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)
     const state = await handleState(event)
 
@@ -138,16 +149,6 @@ export function defineOAuthAtlassianEventHandler({
           state,
         }),
       )
-    }
-
-    if (query.error) {
-      const error = createError({
-        status: 401,
-        message: `Atlassian login failed: ${query.error || 'Unknown error'}`,
-        data: query,
-      })
-      if (!onError) throw error
-      return onError(event, error)
     }
 
     if (!state || query.state !== state) {

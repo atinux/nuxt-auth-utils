@@ -55,6 +55,17 @@ export function defineOAuthSteamEventHandler({ config: userConfig, onSuccess, on
       return handleMissingConfiguration(event, 'steam', ['apiKey'], onError)
     }
 
+    // Steam sends the user back with `openid.mode=cancel` when they decline, or `openid.mode=error` on failure
+    if (query['openid.mode'] === 'cancel' || query['openid.mode'] === 'error') {
+      const error = createError({
+        status: 401,
+        message: `Steam login failed: ${query['openid.mode'] === 'cancel' ? 'Login cancelled.' : query['openid.error'] || 'Unknown error'}`,
+        data: query,
+      })
+      if (!onError) throw error
+      return onError(event, error)
+    }
+
     const state = await handleState(event, { isCallback: Boolean(query['openid.claimed_id']) })
     if (!query['openid.claimed_id']) {
       // `openid.realm` must contain `openid.return_to`, so both follow the same URL
@@ -83,6 +94,28 @@ export function defineOAuthSteamEventHandler({ config: userConfig, onSuccess, on
       const error = createError({
         status: 400,
         message: 'Steam login failed: Incomplete query.',
+      })
+      if (!onError) throw error
+      return onError(event, error)
+    }
+
+    // Steam vouches for any assertion it signed, including one issued to another site, so the assertion
+    // must be one Steam issued for this login: signed by Steam's endpoint, sent back to this callback with
+    // this browser's state. The state cookie is single use, so a replayed assertion fails here too.
+    const signedFields = query['openid.signed'].split(',')
+    const expectedReturnTo = getReturnURL(event, config.redirectURL)
+    const returnTo = URL.parse(query['openid.return_to'] || '')
+    if (query['openid.mode'] !== 'id_res'
+      || query['openid.op_endpoint'] !== config.authorizationURL
+      || query['openid.identity'] !== query['openid.claimed_id']
+      || ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce'].some(field => !signedFields.includes(field))
+      || returnTo?.origin !== expectedReturnTo.origin
+      || returnTo.pathname !== expectedReturnTo.pathname
+      || returnTo.searchParams.get('state') !== state
+    ) {
+      const error = createError({
+        status: 401,
+        message: 'Steam login failed: The assertion was not issued for this login.',
       })
       if (!onError) throw error
       return onError(event, error)
@@ -125,6 +158,14 @@ export function defineOAuthSteamEventHandler({ config: userConfig, onSuccess, on
     const steamIdCheck = idRegex.exec(query['openid.claimed_id'])
 
     const steamId = steamIdCheck?.[1]
+    if (!steamId) {
+      const error = createError({
+        status: 401,
+        message: 'Steam login failed: Claimed identity is invalid.',
+      })
+      if (!onError) throw error
+      return onError(event, error)
+    }
 
     // TODO: improve typing
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,4 +1,5 @@
 import { useDatabase } from '../../utils/database'
+import { getChallenge, storeChallenge } from '../../utils/webauthn-challenge'
 import { createError } from 'nuxt/server'
 
 interface Credential {
@@ -11,6 +12,8 @@ interface Credential {
 }
 
 export default defineWebAuthnAuthenticateEventHandler({
+  storeChallenge,
+  getChallenge,
   async allowCredentials(event, userName) {
     const { rows } = await useDatabase().sql<{ rows: { id: string }[] }>`
       SELECT credentials.id

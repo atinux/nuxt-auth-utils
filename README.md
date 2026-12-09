@@ -375,7 +375,9 @@ export default defineOAuthMastodonEventHandler({
 })
 ```
 
-The instance can be provided either as a static `instance` config/`NUXT_OAUTH_MASTODON_INSTANCE` env variable, or per-request as an `instance` query parameter, e.g. `/auth/mastodon?instance=mastodon.social`:
+`user.acct` is always `username@instance`, with the instance the login ran against, so use it rather than `user.id` to identify users.
+
+The instance can be provided either as a static `instance` config/`NUXT_OAUTH_MASTODON_INSTANCE` env variable, which then is the only instance accepted, or per-request as an `instance` query parameter, e.g. `/auth/mastodon?instance=mastodon.social`:
 
 ```ts
 navigateTo({ path: '/auth/mastodon', query: { instance: 'mastodon.social' } }, { external: true })
@@ -562,12 +564,42 @@ CREATE TABLE IF NOT EXISTS credentials (
   - A `backedUp` flag. Normally, credentials are stored on the generating device. When you use a password manager or authenticator, the credential is "backed up" because it can be used on multiple devices. See [this section](https://arc.net/l/quote/ugaemxot) for more details.
   - The credential `transports`. It is an array of strings that indicate how the credential communicates with the client. It is used to show the correct UI for the user to utilize the credential. Again, see [this section](https://arc.net/l/quote/ycxtiorp) for more details.
 
+> [!WARNING]
+> Always pass `storeChallenge` and `getChallenge` to both handlers. Without them the module uses an empty challenge, so anyone who captures a registration or authentication response, for example from logs or a proxy, can replay it to register or log in again.
+
+Webauthn signs a random challenge to prevent replay attacks: `storeChallenge` keeps it under an attempt ID sent with each request, and `getChallenge` returns it once to verify the response. You can store it in a database or KV store, for example in a shared server util:
+
+```ts
+// server/utils/webauthn-challenge.ts
+import { createError } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
+
+export async function storeChallenge(event: RequestEvent, challenge: string, attemptId: string) {
+  // Store the challenge in a KV store or DB
+  await useStorage().setItem(`attempt:${attemptId}`, challenge)
+}
+
+export async function getChallenge(event: RequestEvent, attemptId: string) {
+  const challenge = await useStorage().getItem<string>(`attempt:${attemptId}`)
+
+  // Make sure to always remove the attempt because they are single use only!
+  await useStorage().removeItem(`attempt:${attemptId}`)
+
+  if (!challenge)
+    throw createError({ status: 400, message: 'Challenge expired' })
+
+  return challenge
+}
+```
+
 The following code does not include the actual database queries, but shows the general steps to follow. The full example can be found in the playground: [registration](https://github.com/atinux/nuxt-auth-utils/blob/main/playground/server/api/webauthn/register.post.ts), [authentication](https://github.com/atinux/nuxt-auth-utils/blob/main/playground/server/api/webauthn/authenticate.post.ts) and the [database setup](https://github.com/atinux/nuxt-auth-utils/blob/main/playground/server/plugins/database.ts).
 
 ```ts
 // server/api/webauthn/register.post.ts
 import { z } from 'zod'
 export default defineWebAuthnRegisterEventHandler({
+  storeChallenge,
+  getChallenge,
   // optional
   async validateUser(userBody, event) {
     // bonus: check if the user is already authenticated to link a credential to his account
@@ -615,6 +647,8 @@ export default defineWebAuthnRegisterEventHandler({
 ```ts
 // server/api/webauthn/authenticate.post.ts
 export default defineWebAuthnAuthenticateEventHandler({
+  storeChallenge,
+  getChallenge,
   // Optionally, we can prefetch the credentials if the user gives their userName during login
   async allowCredentials(event, userName) {
     const credentials = await useDatabase().sql`...`
@@ -657,32 +691,6 @@ export default defineWebAuthnAuthenticateEventHandler({
   },
 })
 ```
-
-> [!IMPORTANT]
-> Webauthn uses challenges to prevent replay attacks. By default, this module does not make use if this feature. If you want to use challenges (**which is highly recommended**), the `storeChallenge` and `getChallenge` functions are provided. An attempt ID is created and sent with each authentication request. You can use this ID to store the challenge in a database or KV store as shown in the example below.
-
-> ```ts
-> export default defineWebAuthnAuthenticateEventHandler({
->   async storeChallenge(event, challenge, attemptId) {
->     // Store the challenge in a KV store or DB
->     await useStorage().setItem(`attempt:${attemptId}`, challenge)
->   },
->   async getChallenge(event, attemptId) {
->     const challenge = await useStorage().getItem(`attempt:${attemptId}`)
->
->     // Make sure to always remove the attempt because they are single use only!
->     await useStorage().removeItem(`attempt:${attemptId}`)
->
->     if (!challenge)
->       throw createError({ status: 400, message: 'Challenge expired' })
->
->     return challenge
->   },
->   async onSuccess(event, { authenticator }) {
->     // ...
->   },
-> })
-> ```
 
 On the frontend it is as simple as:
 

@@ -124,10 +124,14 @@ export function defineOAuthSeznamEventHandler({ config: userConfig, onSuccess, o
       userURL: 'https://login.szn.cz/api/v1/user',
     }) as OAuthSeznamConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'seznam', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'seznam', query, onError)
     }
 
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

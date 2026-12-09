@@ -65,10 +65,14 @@ export function defineOAuthMicrosoftEventHandler({ config: userConfig, onSuccess
       authorizationParams: {},
     }) as OAuthMicrosoftConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret || !config.tenant) {
       return handleMissingConfiguration(event, 'microsoft', ['clientId', 'clientSecret', 'tenant'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'microsoft', query, onError)
     }
 
     const authorizationURL = config.authorizationURL || `https://login.microsoftonline.com/${config.tenant}/oauth2/v2.0/authorize`
