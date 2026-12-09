@@ -67,9 +67,13 @@ export function defineOAuthPolarEventHandler({ config: userConfig, onSuccess, on
       authorizationURL: 'https://polar.sh/oauth2/authorize',
       tokenURL: 'https://api.polar.sh/v1/oauth2/token',
     }) as OAuthPolarConfig
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'polar', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'polar', query, onError)
     }
 
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

@@ -40,10 +40,14 @@ export function defineOAuthXSUAAEventHandler({ config: userConfig, onSuccess, on
   return defineEventHandler(async (event: RequestEvent) => {
     const config = defu(userConfig, useRuntimeConfig().oauth?.xsuaa) as OAuthXSUAAConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret || !config.domain) {
       return handleMissingConfiguration(event, 'xsuaa', ['clientId', 'clientSecret', 'domain'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'xsuaa', query, onError)
     }
     const authorizationURL = `https://${config.domain}/oauth/authorize`
     const tokenURL = `https://${config.domain}/oauth/token`

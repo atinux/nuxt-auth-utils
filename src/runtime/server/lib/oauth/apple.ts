@@ -109,10 +109,16 @@ export function defineOAuthAppleEventHandler({
     let code: string | undefined
     let state: string | undefined
     let user: OAuthAppleUser | undefined
+    let error: string | undefined
 
     if (isPost) {
       // `user` will only be available the first time a user logs in.
-      ({ code, state, user } = await readBody<{ code: string, state: string, user?: OAuthAppleUser }>(event))
+      // `error` is posted instead of `code` when the user cancels or the authorization fails.
+      ({ code, state, user, error } = await readBody<{ code?: string, state?: string, user?: OAuthAppleUser, error?: string }>(event))
+    }
+
+    if (error) {
+      return handleAccessTokenErrorResponse(event, 'apple', { error }, onError)
     }
 
     const storedState = await handleState(event, {

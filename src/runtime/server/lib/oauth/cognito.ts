@@ -55,6 +55,12 @@ export function defineOAuthCognitoEventHandler({ config: userConfig, onSuccess, 
       return handleMissingConfiguration(event, 'cognito', ['clientId', 'clientSecret', 'userPoolId', 'region'], onError)
     }
 
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'cognito', query, onError)
+    }
+
     const congitoDiscoveryUrl = new URL(`https://cognito-idp.${config.region}.amazonaws.com/${config.userPoolId}/.well-known/openid-configuration`)
     const issuer = await discovery(congitoDiscoveryUrl, config.clientId, config.clientSecret)
     const {
@@ -65,7 +71,6 @@ export function defineOAuthCognitoEventHandler({ config: userConfig, onSuccess, 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       end_session_endpoint: logoutURL,
     } = issuer.serverMetadata()
-    const query = getQuery<{ code?: string, state?: string }>(event)
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)
     const state = await handleState(event)
 

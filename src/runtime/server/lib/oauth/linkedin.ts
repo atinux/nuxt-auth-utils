@@ -58,10 +58,14 @@ export function defineOAuthLinkedInEventHandler({ config: userConfig, onSuccess,
       tokenURL: 'https://www.linkedin.com/oauth/v2/accessToken',
       authorizationParams: {},
     }) as OAuthLinkedInConfig
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'linkedin', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'linkedin', query, onError)
     }
 
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)

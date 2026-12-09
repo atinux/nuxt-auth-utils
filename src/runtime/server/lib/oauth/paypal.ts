@@ -73,10 +73,14 @@ export function defineOAuthPaypalEventHandler({ config: userConfig, onSuccess, o
       authorizationParams: {},
     }) as OAuthPaypalConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.clientSecret) {
       return handleMissingConfiguration(event, 'paypal', ['clientId', 'clientSecret'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'paypal', query, onError)
     }
 
     let paypalAPI = 'api-m.paypal.com'

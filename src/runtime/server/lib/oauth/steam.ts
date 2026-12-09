@@ -55,6 +55,17 @@ export function defineOAuthSteamEventHandler({ config: userConfig, onSuccess, on
       return handleMissingConfiguration(event, 'steam', ['apiKey'], onError)
     }
 
+    // Steam sends the user back with `openid.mode=cancel` when they decline, or `openid.mode=error` on failure
+    if (query['openid.mode'] === 'cancel' || query['openid.mode'] === 'error') {
+      const error = createError({
+        status: 401,
+        message: `Steam login failed: ${query['openid.mode'] === 'cancel' ? 'Login cancelled.' : query['openid.error'] || 'Unknown error'}`,
+        data: query,
+      })
+      if (!onError) throw error
+      return onError(event, error)
+    }
+
     const state = await handleState(event, { isCallback: Boolean(query['openid.claimed_id']) })
     if (!query['openid.claimed_id']) {
       // `openid.realm` must contain `openid.return_to`, so both follow the same URL

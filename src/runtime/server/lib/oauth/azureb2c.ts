@@ -65,10 +65,14 @@ export function defineOAuthAzureB2CEventHandler({ config: userConfig, onSuccess,
       authorizationParams: {},
     }) as OAuthAzureB2CConfig
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
 
     if (!config.clientId || !config.policy || !config.tenant) {
       return handleMissingConfiguration(event, 'azureb2c', ['clientId', 'policy', 'tenant'], onError)
+    }
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'azureb2c', query, onError)
     }
 
     const authorizationURL = config.authorizationURL || `https://${config.tenant}.b2clogin.com/${config.tenant}.onmicrosoft.com/${config.policy}/oauth2/v2.0/authorize`

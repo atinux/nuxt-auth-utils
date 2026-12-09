@@ -116,7 +116,12 @@ export function defineOAuthLiveChatEventHandler({
       )
     }
 
-    const query = getQuery<{ code?: string, state?: string }>(event)
+    const query = getQuery<{ code?: string, error?: string, state?: string }>(event)
+
+    if (query.error) {
+      return handleAccessTokenErrorResponse(event, 'livechat', query, onError)
+    }
+
     const redirectURL = config.redirectURL || getOAuthRedirectURL(event)
     const state = await handleState(event)
 
