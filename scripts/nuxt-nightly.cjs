@@ -18,6 +18,8 @@ module.exports = {
         // Since 5.0.0-2611121215, nuxt-nightly declares vue-router as an optional peer dependency
         if (deps?.nuxt === nightlies.nuxt) {
           deps['vue-router'] ??= '^5.5.0'
+          // and @nuxt/nitro-server-nightly declares nitro as one, which its server builder needs
+          deps['nitro'] ??= '^3.0.261103-rc'
         }
       }
       return pkg
