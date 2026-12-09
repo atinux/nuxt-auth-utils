@@ -66,4 +66,13 @@ describe('serverUtilsOnly: true', async () => {
     expect(logout.headers.getSetCookie().find(c => c.startsWith(`${SESSION_COOKIE}=`))).toMatch(/Max-Age=0/i)
     expect(await $fetch('/api/cleared-sessions')).toContain(me.session.id)
   })
+
+  it('keeps the WebAuthn server helpers', async () => {
+    const { creationOptions, attemptId } = await $fetch<{ creationOptions: { user: { name: string } }, attemptId: string }>('/webauthn/register', {
+      method: 'POST',
+      body: { verify: false, user: { userName: 'app' } },
+    })
+    expect(creationOptions.user.name).toBe('app')
+    expect(attemptId).toMatch(/^[\w-]{43}$/)
+  })
 })

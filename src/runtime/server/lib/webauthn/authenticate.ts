@@ -4,7 +4,7 @@ import type { GenerateAuthenticationOptionsOpts } from '@simplewebauthn/server'
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server'
 import defu from 'defu'
 import { getRandomValues } from 'uncrypto'
-import { base64URLStringToBuffer, bufferToBase64URLString } from '@simplewebauthn/browser'
+import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import type { AuthenticationBody } from '../../../types/webauthn'
 import type { WebAuthnAuthenticateEventHandlerOptions, WebAuthnCredential } from '#auth-utils'
 
@@ -36,7 +36,7 @@ export function defineWebAuthnAuthenticateEventHandler<T extends WebAuthnCredent
         }
 
         const options = await generateAuthenticationOptions(_config as GenerateAuthenticationOptionsOpts)
-        const attemptId = bufferToBase64URLString(getRandomValues(new Uint8Array(32)).buffer)
+        const attemptId = isoBase64URL.fromBuffer(getRandomValues(new Uint8Array(32)))
 
         if (storeChallenge) {
           await storeChallenge(event, options.challenge, attemptId)
@@ -65,7 +65,7 @@ export function defineWebAuthnAuthenticateEventHandler<T extends WebAuthnCredent
         requireUserVerification: false, // TODO: make configurable https://simplewebauthn.dev/docs/advanced/passkeys#verifyauthenticationresponse
         credential: {
           id: credential.id,
-          publicKey: new Uint8Array(base64URLStringToBuffer(credential.publicKey)),
+          publicKey: isoBase64URL.toBuffer(credential.publicKey),
           counter: credential.counter,
           transports: credential.transports,
         },

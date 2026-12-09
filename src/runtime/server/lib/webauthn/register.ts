@@ -3,7 +3,7 @@ import type { EventHandler, NuxtError, RequestEvent } from 'nuxt/server'
 import type { GenerateRegistrationOptionsOpts } from '@simplewebauthn/server'
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server'
 import defu from 'defu'
-import { bufferToBase64URLString } from '@simplewebauthn/browser'
+import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import { getRandomValues } from 'uncrypto'
 import type { RegistrationBody, ValidateUserFunction } from '../../../types/webauthn'
 import type { WebAuthnUser, WebAuthnRegisterEventHandlerOptions } from '#auth-utils'
@@ -53,7 +53,7 @@ export function defineWebAuthnRegisterEventHandler<T extends WebAuthnUser>({
         }
 
         const options = await generateRegistrationOptions(_config as GenerateRegistrationOptionsOpts)
-        const attemptId = bufferToBase64URLString(getRandomValues(new Uint8Array(32)).buffer)
+        const attemptId = isoBase64URL.fromBuffer(getRandomValues(new Uint8Array(32)))
 
         // If the developer has stricter storage requirements, they can implement their own storeChallenge function to store the options in a database or KV store
         if (storeChallenge) {
@@ -98,7 +98,7 @@ export function defineWebAuthnRegisterEventHandler<T extends WebAuthnUser>({
         user,
         credential: {
           id: verification.registrationInfo!.credential.id,
-          publicKey: bufferToBase64URLString((verification.registrationInfo!.credential.publicKey as Uint8Array).buffer as ArrayBuffer),
+          publicKey: isoBase64URL.fromBuffer(verification.registrationInfo!.credential.publicKey),
           counter: verification.registrationInfo!.credential.counter,
           backedUp: verification.registrationInfo!.credentialBackedUp,
           transports: verification.registrationInfo!.credential.transports,
