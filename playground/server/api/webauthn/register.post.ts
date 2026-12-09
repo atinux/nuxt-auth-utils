@@ -1,8 +1,11 @@
 import { useDatabase } from '../../utils/database'
+import { getChallenge, storeChallenge } from '../../utils/webauthn-challenge'
 import { createError } from 'nuxt/server'
 import { z } from 'zod'
 
 export default defineWebAuthnRegisterEventHandler({
+  storeChallenge,
+  getChallenge,
   async validateUser(userBody, event) {
     const session = await getUserSession(event)
     if (session.user?.email && session.user.email !== userBody.userName) {
