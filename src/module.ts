@@ -60,6 +60,15 @@ export interface ModuleOptions {
    * @default 'server-first'
    */
   loadStrategy?: 'server-first' | 'client-only' | 'none'
+  /**
+   * Only register the server utilities.
+   *
+   * Skips the `GET` and `DELETE` `/api/_auth/session` routes, the `useUserSession` and `useWebAuthn`
+   * composables, the `<AuthState>` component and the session plugins (`loadStrategy` is ignored),
+   * for apps that provide their own session endpoints and composables.
+   * @default false
+   */
+  serverUtilsOnly?: boolean
 }
 
 declare module 'nuxt/schema' {
@@ -132,6 +141,7 @@ export default defineNuxtModule<ModuleOptions>({
       scrypt: {},
     },
     loadStrategy: 'server-first',
+    serverUtilsOnly: false,
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
@@ -149,11 +159,13 @@ export default defineNuxtModule<ModuleOptions>({
     }
 
     // App
-    addComponentsDir({ path: resolver.resolve('./runtime/app/components') })
-    addImports(composables)
-    if (options.loadStrategy !== 'none') {
-      addPlugin(resolver.resolve('./runtime/app/plugins/session.server'))
-      addPlugin(resolver.resolve('./runtime/app/plugins/session.client'))
+    if (!options.serverUtilsOnly) {
+      addComponentsDir({ path: resolver.resolve('./runtime/app/components') })
+      addImports(composables)
+      if (options.loadStrategy !== 'none') {
+        addPlugin(resolver.resolve('./runtime/app/plugins/session.server'))
+        addPlugin(resolver.resolve('./runtime/app/plugins/session.client'))
+      }
     }
     // Server
     addServerPlugin(resolver.resolve('./runtime/server/plugins/oauth-hash'))
@@ -162,7 +174,8 @@ export default defineNuxtModule<ModuleOptions>({
     if (options.webAuthn) {
       // Check if dependencies are installed
       const missingDeps: string[] = []
-      const peerDeps = ['@simplewebauthn/server', '@simplewebauthn/browser']
+      // `useWebAuthn` is not registered with `serverUtilsOnly`, so the browser package is not needed
+      const peerDeps = options.serverUtilsOnly ? ['@simplewebauthn/server'] : ['@simplewebauthn/server', '@simplewebauthn/browser']
       for (const pkg of peerDeps) {
         await import(pkg).catch(() => {
           missingDeps.push(pkg)
@@ -186,16 +199,18 @@ export default defineNuxtModule<ModuleOptions>({
     }
 
     addServerImportsDir(resolver.resolve('./runtime/server/utils'))
-    addServerHandler({
-      handler: resolver.resolve('./runtime/server/api/session.delete'),
-      route: '/api/_auth/session',
-      method: 'delete',
-    })
-    addServerHandler({
-      handler: resolver.resolve('./runtime/server/api/session.get'),
-      route: '/api/_auth/session',
-      method: 'get',
-    })
+    if (!options.serverUtilsOnly) {
+      addServerHandler({
+        handler: resolver.resolve('./runtime/server/api/session.delete'),
+        route: '/api/_auth/session',
+        method: 'delete',
+      })
+      addServerHandler({
+        handler: resolver.resolve('./runtime/server/api/session.get'),
+        route: '/api/_auth/session',
+        method: 'get',
+      })
+    }
     // Set node:crypto as unenv external (Nitro 2)
     if (getNitroVersion(nuxt) === 2) {
       const nitroOptions = nuxt.options.nitro as { unenv?: { external?: string[] } }

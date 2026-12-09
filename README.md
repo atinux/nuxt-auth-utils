@@ -146,6 +146,8 @@ if (error.value) {
 
 > [!IMPORTANT]
 > Nuxt Auth Utils uses the `/api/_auth/session` route for session management. Ensure your API route middleware doesn't interfere with this path.
+>
+> If your app provides its own session endpoints and composables, set [`serverUtilsOnly`](#server-utils-only) to skip this route.
 
 ## Server Utils
 
@@ -805,6 +807,28 @@ export default defineNuxtConfig({
 ```
 
 When using the `none` load strategy, the user session can still be manually fetched by calling `useUserSession().fetch()`.
+
+### Server utils only
+
+If your app manages its own session endpoints and composables, you can use Nuxt Auth Utils for its server utilities only, with the `serverUtilsOnly` option (default `false`) in your `nuxt.config.ts`:
+
+```ts
+export default defineNuxtConfig({
+  auth: {
+    serverUtilsOnly: true
+  }
+})
+```
+
+With `serverUtilsOnly: true`, the module does not register:
+- the `GET` and `DELETE` `/api/_auth/session` routes
+- the `useUserSession` and `useWebAuthn` composables
+- the `<AuthState>` component
+- the session plugins, so `loadStrategy` is ignored
+
+If you replace `useUserSession`, these are the parts that depend on the skipped routes and plugins: `fetch()` calls `GET /api/_auth/session`, `clear()` calls `DELETE /api/_auth/session`, and `openInPopup()` calls `fetch()` once the popup completes. The client session plugin also closes the popup window when the login flow redirects back to your app, so your replacement needs to do it too.
+
+Everything on the server stays available: the session helpers (`getUserSession`, `setUserSession`, `replaceUserSession`, `clearUserSession`, `requireUserSession`), `sessionHooks`, the password hashing helpers, the OAuth, WebAuthn and atproto server helpers, and the `runtimeConfig`. The `fetch` hook of `sessionHooks` is only called by the built-in `GET /api/_auth/session` route, so it is not called automatically. With `webAuthn` enabled, only `@simplewebauthn/server` needs to be installed.
 
 ### `<AuthState>` component
 
