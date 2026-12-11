@@ -151,6 +151,11 @@ describe('ssr', async () => {
     expect(page.headers.getSetCookie().findLast(c => c.startsWith(`${SESSION_COOKIE}=`))).toMatch(/Max-Age=0/i)
   })
 
+  it('renders the session created by a server middleware during SSR', async () => {
+    const html = await $fetch<string>('/me', { headers: { cookie: 'refresh_token=valid' } })
+    expect(html).toContain('{&quot;name&quot;:&quot;renewed&quot;}')
+  })
+
   it('returns an empty session without setting a cookie', async () => {
     const response = await fetch('/api/_auth/session')
     expect(await response.json()).toEqual({})
