@@ -4,8 +4,12 @@ import { resolveSessionConfig } from '../lib/session'
 import type { UserSession } from '#auth-utils'
 
 export default defineEventHandler(async (event) => {
+  const { name } = resolveSessionConfig()
+  // A server middleware may have created the session during this request, `clearUserSession` writes an empty cookie
+  const written = event.res.headers.getSetCookie().findLast(cookie => cookie.startsWith(`${name}=`))
+  const isWritten = written !== undefined && !written.startsWith(`${name}=;`)
   // Reading the session creates one when the request has no session cookie: answer anonymous visitors without setting a cookie
-  if (!getCookie(event, resolveSessionConfig().name)) {
+  if (!getCookie(event, name) && !isWritten) {
     return {}
   }
 
