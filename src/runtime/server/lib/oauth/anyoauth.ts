@@ -128,12 +128,12 @@ export function defineOAuthAnyOAuthEventHandler({ config: userConfig, onSuccess,
       return sendRedirect(
         event,
         withQuery(config.authorizationURL as string, {
+          ...config.authorizationParams,
           response_type: 'code',
           client_id: config.clientId,
           redirect_uri: redirectURL,
           provider: config.provider as AnyOAuthProvider,
           ...(scope ? { scope } : {}),
-          ...config.authorizationParams,
           state,
           code_challenge: verifier.code_challenge,
           code_challenge_method: verifier.code_challenge_method,
@@ -173,10 +173,13 @@ export function defineOAuthAnyOAuthEventHandler({ config: userConfig, onSuccess,
       })
     }
     catch (cause) {
+      const status = typeof cause === 'object' && cause !== null && 'status' in cause && typeof cause.status === 'number'
+        ? cause.status
+        : 500
       const error = createError({
-        status: 401,
+        status,
         message: 'AnyOAuth login failed: Could not get AnyOAuth profile',
-        data: { tokens, cause },
+        data: { status, reason: cause instanceof Error ? cause.message : 'Unknown error' },
       })
       if (!onError) throw error
       return onError(event, error)
@@ -186,7 +189,6 @@ export function defineOAuthAnyOAuthEventHandler({ config: userConfig, onSuccess,
       const error = createError({
         status: 500,
         message: 'AnyOAuth login failed: Profile is missing a subject',
-        data: { tokens, profile },
       })
       if (!onError) throw error
       return onError(event, error)

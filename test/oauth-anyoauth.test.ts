@@ -140,6 +140,32 @@ describe('AnyOAuth login', () => {
     expect(url.searchParams.get('prompt')).toBe('select_account')
   })
 
+  it('does not let authorizationParams override OAuth essentials', async () => {
+    const { login } = runHandler({
+      ...config,
+      provider: 'github',
+      authorizationParams: {
+        client_id: 'attacker',
+        redirect_uri: 'https://evil.example/callback',
+        provider: 'email',
+        state: 'attacker-state',
+        code_challenge: 'attacker-challenge',
+        code_challenge_method: 'plain',
+        prompt: 'consent',
+      },
+    })
+    const result = await login() as { redirect: string }
+    const url = new URL(result.redirect)
+
+    expect(url.searchParams.get('client_id')).toBe('client-id')
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.example.com/auth/anyoauth')
+    expect(url.searchParams.get('provider')).toBe('github')
+    expect(url.searchParams.get('state')).toBe('test-state-0123456789')
+    expect(url.searchParams.get('code_challenge')).toBe('test-challenge')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(url.searchParams.get('prompt')).toBe('consent')
+  })
+
   it('rejects a provider that AnyOAuth does not support', async () => {
     const { login, onSuccess, onError } = runHandler({ ...config, provider: 'twitter' })
 
@@ -271,9 +297,38 @@ describe('AnyOAuth callback', () => {
 
     expect(await login()).toBe('on-error')
     expect(onSuccess).not.toHaveBeenCalled()
-    expect(onError.mock.calls[0]![1]).toMatchObject({
+    const error = onError.mock.calls[0]![1]
+    expect(error).toMatchObject({
       status: 401,
       message: 'AnyOAuth login failed: Could not get AnyOAuth profile',
     })
+    expect(error.data).toEqual({ status: 401, reason: 'Unauthorized' })
+    expect(JSON.stringify(error)).not.toContain('aop_profile-token')
+  })
+
+  it('reports a profile request failure without the tokens as a server error', async () => {
+    remote.fetch.mockImplementation(async (url: string) => {
+      if (url === 'https://api.anyoauth.com/v1/token') return tokenResponse
+      throw new Error('network down')
+    })
+    request.query = { code: 'auth-code', state: 'test-state-0123456789' }
+    const { login, onError } = runHandler(config)
+
+    expect(await login()).toBe('on-error')
+    const error = onError.mock.calls[0]![1]
+    expect(error).toMatchObject({
+      status: 500,
+      message: 'AnyOAuth login failed: Could not get AnyOAuth profile',
+    })
+    expect(JSON.stringify(error)).not.toContain('aop_profile-token')
+  })
+
+  it('does not include tokens in the missing-subject error', async () => {
+    stubAnyOAuth({ user: {} })
+    request.query = { code: 'auth-code', state: 'test-state-0123456789' }
+    const { login, onError } = runHandler(config)
+
+    expect(await login()).toBe('on-error')
+    expect(JSON.stringify(onError.mock.calls[0]![1])).not.toContain('aop_profile-token')
   })
 })
