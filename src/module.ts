@@ -16,6 +16,7 @@ import { defu } from 'defu'
 import type { SessionConfig } from 'nuxt/server'
 import type { AtprotoProviderClientMetadata } from './runtime/types/atproto'
 import type { OAuthRuntimeConfig } from './runtime/types/oauth-runtime-config'
+import type { OAuthAnyOAuthConfig } from './runtime/server/lib/oauth/anyoauth'
 import type { OAuthWorkOSConfig } from './runtime/server/lib/oauth/workos'
 import { atprotoProviderDefaultClientMetadata, atprotoProviders, getClientMetadataFilename } from './runtime/utils/atproto'
 
@@ -266,6 +267,13 @@ export default defineNuxtModule<ModuleOptions>({
 
     // OAuth settings
     runtimeConfig.oauth = defu(runtimeConfig.oauth, {})
+    // AnyOAuth OAuth
+    runtimeConfig.oauth.anyoauth = defu(runtimeConfig.oauth.anyoauth, {
+      clientId: '',
+      clientSecret: '',
+      provider: 'google',
+      redirectURL: '',
+    } satisfies OAuthAnyOAuthConfig)
     // Gitea OAuth
     runtimeConfig.oauth.gitea = defu(runtimeConfig.oauth.gitea, {
       clientId: '',
