@@ -2,6 +2,7 @@ import { defineEventHandler, getRouterParam } from 'nuxt/server'
 
 // Every OAuth provider handler, the test checks this list against `src/runtime/server/lib/oauth`
 const handlers = {
+  defineOAuthAnyOAuthEventHandler,
   defineOAuthAppleEventHandler,
   defineOAuthAtlassianEventHandler,
   defineOAuthAuth0EventHandler,

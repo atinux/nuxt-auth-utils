@@ -1,6 +1,7 @@
 import type { AtprotoProviderClientMetadata } from './atproto'
 import type { OAuthRuntimeConfigExtension } from './oauth-config'
 import type { LiveChatConfig } from '../server/lib/oauth/livechat'
+import type { OAuthAnyOAuthConfig } from '../server/lib/oauth/anyoauth'
 import type { OAuthAppleConfig } from '../server/lib/oauth/apple'
 import type { OAuthAtlassianConfig } from '../server/lib/oauth/atlassian'
 import type { OAuthAuth0Config } from '../server/lib/oauth/auth0'
@@ -64,6 +65,7 @@ import type { OAuthZitadelConfig } from '../server/lib/oauth/zitadel'
  */
 export interface OAuthRuntimeConfig extends OAuthRuntimeConfigExtension {
   [provider: string]: unknown
+  anyoauth: OAuthAnyOAuthConfig
   apple: OAuthAppleConfig
   atlassian: OAuthAtlassianConfig
   auth0: OAuthAuth0Config
